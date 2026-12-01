@@ -48,6 +48,14 @@ class AdBlockVpnService : VpnService() {
         private const val VPN_ROUTE = "0.0.0.0"
         private const val VPN_MTU = 1280
         private const val UDP_TIMEOUT_MS = 60_000L
+
+        // 拦截统计(与 UI 共享)
+        @Volatile var dnsBlocked = 0
+        @Volatile var sniBlocked = 0
+        @Volatile var dotBlocked = 0
+
+        // 服务实例,供 UI 主动断开 VPN
+        @Volatile var instance: AdBlockVpnService? = null
     }
 
     @Volatile private var running = false
@@ -80,8 +88,16 @@ class AdBlockVpnService : VpnService() {
     private val writeLock = Object()
     private var tunOutput: FileOutputStream? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!running) {
+            dnsBlocked = 0
+            sniBlocked = 0
+            dotBlocked = 0
             if (!establishVpn()) {
                 Log.e(TAG, "无法建立 VPN(可能未授权)")
                 stopSelf()
@@ -108,7 +124,17 @@ class AdBlockVpnService : VpnService() {
         closeAllConnections()
         vpnInterface?.close()
         vpnInterface = null
+        instance = null
         super.onDestroy()
+    }
+
+    /** 主动断开 VPN(供关闭按钮调用) */
+    fun disconnect() {
+        running = false
+        closeAllConnections()
+        vpnInterface?.close()
+        vpnInterface = null
+        stopSelf()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -219,6 +245,7 @@ class AdBlockVpnService : VpnService() {
             val dst = PacketUtils.intToAddress(destinationAddress)
             // DoT 阻断(853 端口)
             if (destinationPort == 853) {
+                dotBlocked++
                 flog("DoT 阻断 $dst:853")
                 sendPacketLocked(TCP_RST or TCP_ACK, null)
                 close()
@@ -271,6 +298,7 @@ class AdBlockVpnService : VpnService() {
                     sniChecked = true
                     val sni = TlsUtils.extractSni(payload)
                     if (sni != null && (blocklist.isBlocked(sni) || isDohServer(sni))) {
+                        sniBlocked++
                         flog("SNI 拦截: $sni")
                         sendPacketLocked(TCP_RST or TCP_ACK, null)
                         close()
@@ -391,6 +419,7 @@ class AdBlockVpnService : VpnService() {
                     payload = resp,
                 )
                 writeToTun(out)
+                dnsBlocked++
                 flog("拦截广告: ${query.name}")
                 return
             }
