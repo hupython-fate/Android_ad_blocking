@@ -21,5 +21,7 @@ android {
 }
 
 dependencies {
-    // 首版先不加外部依赖,验证工具链后逐步引入。
+    // BouncyCastle:HTTPS MITM 的证书生成
+    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
 }
