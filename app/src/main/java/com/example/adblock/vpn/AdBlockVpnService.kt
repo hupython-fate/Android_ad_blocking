@@ -1,7 +1,11 @@
 package com.example.adblock.vpn
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Intent
 import android.net.VpnService
+import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
@@ -48,11 +52,15 @@ class AdBlockVpnService : VpnService() {
         private const val VPN_ROUTE = "0.0.0.0"
         private const val VPN_MTU = 1280
         private const val UDP_TIMEOUT_MS = 60_000L
+        private const val DEBUG = false
+        private const val CHANNEL_ID = "adblock_vpn"
+        private const val NOTIFICATION_ID = 1
 
         // 拦截统计(与 UI 共享)
         @Volatile var dnsBlocked = 0
         @Volatile var sniBlocked = 0
         @Volatile var dotBlocked = 0
+        @Volatile var blocklistSize = 0
 
         // 服务实例,供 UI 主动断开 VPN
         @Volatile var instance: AdBlockVpnService? = null
@@ -104,15 +112,33 @@ class AdBlockVpnService : VpnService() {
                 return START_NOT_STICKY
             }
             running = true
+            startForegroundNotification()
             thread(name = "blocklist-loader") { loadBlocklist() }
             thread(name = "vpn-read-loop") { readLoop() }
         }
         return START_STICKY
     }
 
+    private fun startForegroundNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID, "广告屏蔽", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "广告屏蔽 VPN 运行状态" }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("广告屏蔽已开启")
+            .setContentText("正在拦截广告与追踪")
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setOngoing(true)
+            .build()
+        startForeground(NOTIFICATION_ID, notification)
+    }
+
     private fun loadBlocklist() {
         try {
             assets.open("blocklist.txt").use { blocklist.loadFromStream(it) }
+            blocklistSize = blocklist.size
             flog("黑名单加载完成: ${blocklist.size} 条")
         } catch (e: Exception) {
             flog("黑名单加载失败: ${e.message}")
@@ -125,6 +151,9 @@ class AdBlockVpnService : VpnService() {
         vpnInterface?.close()
         vpnInterface = null
         instance = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        }
         super.onDestroy()
     }
 
@@ -507,6 +536,7 @@ class AdBlockVpnService : VpnService() {
     )
 
     private fun flog(msg: String) {
+        if (!DEBUG) return
         Log.d(TAG, msg)
         try {
             File(filesDir, "vpn.log").appendText("${System.currentTimeMillis()} $msg\n")

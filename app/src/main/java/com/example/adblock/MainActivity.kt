@@ -6,9 +6,7 @@ import android.net.VpnService
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.View
 import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.adblock.vpn.AdBlockVpnService
 
@@ -23,6 +21,7 @@ class MainActivity : Activity() {
 
     private lateinit var statusView: TextView
     private lateinit var statsView: TextView
+    private lateinit var blocklistView: TextView
     private val handler = Handler(Looper.getMainLooper())
 
     private val pollRunnable = object : Runnable {
@@ -34,45 +33,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
 
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 96, 48, 48)
-        }
+        statusView = findViewById(R.id.status)
+        statsView = findViewById(R.id.stats)
+        blocklistView = findViewById(R.id.blocklistInfo)
 
-        val title = TextView(this).apply {
-            text = "AdBlock 广告屏蔽"
-            textSize = 22f
-        }
-        layout.addView(title)
-
-        statusView = TextView(this).apply {
-            text = "状态:未开启"
-            textSize = 16f
-            setPadding(0, 24, 0, 8)
-        }
-        layout.addView(statusView)
-
-        statsView = TextView(this).apply {
-            text = "DNS拦截: 0 | SNI拦截: 0 | DoT阻断: 0"
-            textSize = 14f
-            setPadding(0, 0, 0, 24)
-        }
-        layout.addView(statsView)
-
-        val startButton = Button(this).apply {
-            text = "开启广告屏蔽(VPN)"
-        }
-        startButton.setOnClickListener { prepareVpn() }
-        layout.addView(startButton)
-
-        val stopButton = Button(this).apply {
-            text = "关闭"
-        }
-        stopButton.setOnClickListener { stopVpn() }
-        layout.addView(stopButton)
-
-        setContentView(layout)
+        findViewById<Button>(R.id.startButton).setOnClickListener { prepareVpn() }
+        findViewById<Button>(R.id.stopButton).setOnClickListener { stopVpn() }
     }
 
     override fun onResume() {
@@ -104,18 +72,28 @@ class MainActivity : Activity() {
 
     private fun startVpn() {
         startService(Intent(this, AdBlockVpnService::class.java))
-        statusView.text = "状态:已开启"
+        statusView.text = getString(R.string.status_on)
     }
 
     private fun stopVpn() {
         AdBlockVpnService.instance?.disconnect()
         stopService(Intent(this, AdBlockVpnService::class.java))
-        statusView.text = "状态:未开启"
+        statusView.text = getString(R.string.status_off)
         updateStats()
     }
 
     private fun updateStats() {
-        statsView.text =
-            "DNS拦截: ${AdBlockVpnService.dnsBlocked} | SNI拦截: ${AdBlockVpnService.sniBlocked} | DoT阻断: ${AdBlockVpnService.dotBlocked}"
+        statsView.text = getString(
+            R.string.stats_format,
+            AdBlockVpnService.dnsBlocked,
+            AdBlockVpnService.sniBlocked,
+            AdBlockVpnService.dotBlocked,
+        )
+        val size = AdBlockVpnService.blocklistSize
+        blocklistView.text = if (size > 0) {
+            getString(R.string.blocklist_size, size)
+        } else {
+            getString(R.string.blocklist_loading)
+        }
     }
 }

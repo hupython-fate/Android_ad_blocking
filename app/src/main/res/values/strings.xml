@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AdBlock 广告屏蔽</string>
+    <string name="status_off">状态:未开启</string>
+    <string name="status_on">状态:已开启</string>
+    <string name="stats_default">DNS拦截: 0 | SNI拦截: 0 | DoT阻断: 0</string>
+    <string name="stats_format">DNS拦截: %1$d | SNI拦截: %2$d | DoT阻断: %3$d</string>
+    <string name="blocklist_loading">黑名单加载中…</string>
+    <string name="blocklist_size">黑名单: %1$d 条</string>
+    <string name="start">开启广告屏蔽(VPN)</string>
+    <string name="stop">关闭</string>
+</resources>
