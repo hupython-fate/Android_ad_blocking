@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+captures/
+
+# Local config (machine-specific SDK path)
+local.properties
+
+# Downloaded toolchain
+.tools/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Logs
+*.log
